@@ -19,7 +19,7 @@ Code for the ENSF 620 project *Can One Model Segment Haemorrhagic Transformation
 |---|---|---|---|
 | 1 | `scripts/01-build-cases.py` | `01 - Cases/`, `02 - Tables/Cases.csv` | done |
 | 2 | `scripts/02-make-folds.py` | `03 - Splits/` | done |
-| 3 | Export to nnU-Net | `04 - nnU-Net Inputs/` | later |
+| 3 | `scripts/03-export-nnunet.py` | `04 - nnU-Net Inputs/` | done |
 | 4 | Train: one Slurm job array, 16 runs (3 models x 5 rounds + 1 repeat) | cluster | later |
 | 5 | Predict each round's test fold | `05 - Results/` | later |
 | 6 | Evaluate and statistics | `05 - Results/` | later |
@@ -31,6 +31,7 @@ Python 3.10 or newer, then `pip install -r requirements.txt`.
 ```
 python scripts/01-build-cases.py      # add --max-seconds 150 to copy in parts
 python scripts/02-make-folds.py
+python scripts/03-export-nnunet.py    # --workers 2, --max-seconds 150 to export in parts
 ```
 
 The scripts find the data folders next to this one (`../ESCAPE-NA1 CURATED`, `../ESCAPE-NA1 HT PROJECT`). Anywhere else, set the environment variables `ESCAPE_CURATED` and `ESCAPE_PROJECT`. They only ever write inside ESCAPE-NA1 HT PROJECT; CURATED is read-only.
