@@ -1,0 +1,17 @@
+# Never commit patient data or anything derived from it
+*.nii
+*.nii.gz
+*.dcm
+*.npz
+*.npy
+*.pkl
+*.b2nd
+*.pth
+*.csv
+# (synthetic test tables can be added with: git add -f tests/...)
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
