@@ -8,10 +8,10 @@
 #SBATCH --output=logs/%x-%j.out
 # ESCAPE-NA1 HT on ARC, once: build the Python environment, then test the whole pipeline on synthetic data,
 # so any problem shows up before the real data is touched.
-# Submit from ~/ensf620-ht:   sbatch code/slurm/00-setup-env.sbatch
+# Submit from ~/ensf620/ESCAPE-NA1-HT:   sbatch code/slurm/00-setup-env.sbatch
 # Success: logs/ht-setup-<job ID>.out ends with "SETUP OK".
 set -eo pipefail
-source "${ENSF_ROOT:-$HOME/ensf620-ht}/code/config/arc.env"
+source "${ENSF_ROOT:-$HOME/ensf620/ESCAPE-NA1-HT}/code/config/arc.env"
 echo "Job ${SLURM_JOB_ID:-none} on $(hostname), $(date)"
 
 module load "$ENSF_PYTHON_MODULE"

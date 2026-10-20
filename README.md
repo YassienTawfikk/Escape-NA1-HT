@@ -2,7 +2,7 @@
 
 Code for the ENSF 620 project *Can One Model Segment Haemorrhagic Transformation on CT and MRI?* It builds the project data from ESCAPE-NA1 CURATED, makes the cross-validation folds and exports to nnU-Net (on the office PC), then preprocesses, trains, predicts and evaluates on ARC.
 
-**No patient data goes in this folder or in git.** The data lives in `ESCAPE-NA1 HT PROJECT` (and, on ARC, in `~/ensf620-ht`).
+**No patient data goes in this folder or in git.** The data lives in `ESCAPE-NA1 HT PROJECT` (and, on ARC, in `~/ensf620/ESCAPE-NA1-HT`).
 
 ## Layout
 
@@ -20,9 +20,9 @@ Code for the ENSF 620 project *Can One Model Segment Haemorrhagic Transformation
 | 1 | `scripts/01-build-cases.py` | PC | `01 - Cases/`, `02 - Tables/Cases.csv` | done |
 | 2 | `scripts/02-make-folds.py` | PC | `03 - Splits/` | done |
 | 3 | `scripts/03-export-nnunet.py` | PC | `04 - nnU-Net Inputs/` | done |
-| 4 | `scripts/04-preprocess-nnunet.py` (job `slurm/01-preprocess.sbatch`) | ARC | `~/ensf620-ht/nnUNet_preprocessed/` | ready |
-| 5 | Train: one Slurm job array, 16 runs (3 models x 5 rounds + 1 repeat) | ARC | `~/ensf620-ht/nnUNet_results/` | later |
-| 6 | `scripts/06-predict-round.py`: each round's test cases | ARC | `~/ensf620-ht/predictions/` | ready (tested on synthetic data) |
+| 4 | `scripts/04-preprocess-nnunet.py` (job `slurm/01-preprocess.sbatch`) | ARC | `~/ensf620/ESCAPE-NA1-HT/nnUNet_preprocessed/` | ready |
+| 5 | Train: one Slurm job array, 16 runs (3 models x 5 rounds + 1 repeat) | ARC | `~/ensf620/ESCAPE-NA1-HT/nnUNet_results/` | later |
+| 6 | `scripts/06-predict-round.py`: each round's test cases | ARC | `~/ensf620/ESCAPE-NA1-HT/predictions/` | ready (tested on synthetic data) |
 | 7 | Evaluate and statistics | PC | `05 - Results/` | later |
 
 ## Running on the PC (steps 1-3)
@@ -39,7 +39,7 @@ The scripts find the data folders next to this one (`../ESCAPE-NA1 CURATED`, `..
 
 ## Running on ARC (step 4 onwards)
 
-Everything lives in one private folder, `~/ensf620-ht` (see `config/arc.env`); the Python environment comes from `requirements-cluster.txt` (exact versions, tested together). See `slurm/README.md` for the copy commands and the jobs.
+Everything lives in one private folder, `~/ensf620/ESCAPE-NA1-HT` (see `config/arc.env`); the Python environment comes from `requirements-cluster.txt` (exact versions, tested together). See `slurm/README.md` for the copy commands and the jobs.
 
 ## Rules
 
