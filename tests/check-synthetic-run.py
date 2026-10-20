@@ -4,9 +4,10 @@
      splits_final.json, read from the file we put in place (not a split nnU-Net made itself).
   2. The predictions are exactly that round's test cases, none of which was in training.
   3. Every prediction lies on the grid of its exported mask (same shape and position) and holds only 0 and 1.
+  4. For a W&B trainer (name ending in _WandB): W&B started and wrote this run's files.
 
 Usage (same environment as the test):
-    python tests/check-synthetic-run.py --model Mixed --round 1 --trainer nnUNetTrainer_1epoch
+    python tests/check-synthetic-run.py --model Mixed --round 1 --trainer nnUNetTrainer_1epoch_WandB
 """
 import sys
 sys.dont_write_bytecode = True
@@ -48,7 +49,8 @@ def main():
     tests = next(t for t in json.loads((inputs / "splits" / name / "test_cases.json").read_text(encoding="utf-8"))
                  if t["round"] == args.round)["test"]
 
-    logs = sorted((res / name / f"{args.trainer}__nnUNetPlans__{configuration}" / f"fold_{fold}").glob("training_log_*.txt"))
+    fold_dir = res / name / f"{args.trainer}__nnUNetPlans__{configuration}" / f"fold_{fold}"
+    logs = sorted(fold_dir.glob("training_log_*.txt"))
     if not logs:
         fail("no training log found")
     text = logs[-1].read_text(encoding="utf-8", errors="replace")
@@ -80,6 +82,18 @@ def main():
         dice.append(2 * (a & b).sum() / max(int(a.sum() + b.sum()), 1))
     print(f"3. Every prediction is on its mask's grid and holds only 0 and 1 "
           f"(mean Dice {np.mean(dice):.2f} after 1 tiny epoch: information only, not a result)")
+
+    if args.trainer.endswith("_WandB"):
+        id_file = fold_dir / "wandb_run_id.txt"
+        if not id_file.is_file() or "W&B: logging to run" not in text:
+            fail("the W&B trainer did not start W&B (see the training log)")
+        run_id = id_file.read_text(encoding="utf-8").strip()
+        wdir = Path(os.environ.get("WANDB_DIR") or ".") / "wandb"
+        runs = [p for p in wdir.glob(f"*-{run_id}") if (p / f"run-{run_id}.wandb").is_file()
+                and (p / f"run-{run_id}.wandb").stat().st_size > 0] if wdir.is_dir() else []
+        if not runs:
+            fail(f"no W&B files for run {run_id} in {wdir}")
+        print(f"4. W&B logged the training (run {run_id}, mode {os.environ.get('WANDB_MODE', 'online')})")
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
 #!/bin/bash
 # Whole-pipeline test on synthetic data (no patient data). Run by slurm/00-setup-env.sbatch on ARC.
 #   fake project -> folds (step 2) -> export (step 3) -> copy, as the transfer to ARC does -> nnU-Net planning
-#   and preprocessing (step 4) -> 1-epoch CPU training of the Mixed model, Round 1 -> prediction of Round 1's
-#   test cases (step 6) -> checks (tests/check-synthetic-run.py).
+#   and preprocessing (step 4) -> 1-epoch CPU training of the Mixed model, Round 1, with W&B logging (offline)
+#   -> prediction of Round 1's test cases (step 6) -> checks (tests/check-synthetic-run.py).
 # Usage, with the Python environment active:
 #   bash tests/run-synthetic-test.sh <new empty folder, no spaces in its path>
 set -euo pipefail
@@ -25,7 +25,10 @@ export nnUNet_raw="$ENSF_INPUTS/nnUNet_raw"
 export nnUNet_preprocessed="$WORK/nnUNet_preprocessed"
 export nnUNet_results="$WORK/nnUNet_results"
 export nnUNet_n_proc_DA=2                    # augmentation workers; the CPU training itself uses the rest
-TRAINER=nnUNetTrainer_1epoch
+export WANDB_MODE=offline                    # W&B charts are written locally only: the test needs no login or network
+export WANDB_DIR="$WORK"
+export WANDB_NAME=synthetic-test
+TRAINER=nnUNetTrainer_1epoch_WandB
 read -r MIXED CONFIGURATION < <(python - "$CODE" <<'EOF'
 import sys
 sys.path.insert(0, sys.argv[1] + "/scripts")

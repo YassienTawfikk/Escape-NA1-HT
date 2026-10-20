@@ -10,6 +10,7 @@ Code for the ENSF 620 project *Can One Model Segment Haemorrhagic Transformation
 |---|---|
 | `config/` | `study.ini`: every fixed choice (data, folds, preprocessing, training, analysis). `arc.env`: the folders on ARC. |
 | `scripts/` | The steps, run in order; `common.py` holds the shared helpers. |
+| `nnunet/` | Add-on for nnU-Net: a trainer that trains exactly like `nnUNetTrainer_250epochs` and also sends its training charts to W&B. |
 | `slurm/` | Job scripts for ARC. |
 | `tests/` | The whole pipeline on synthetic data with known answers (no patient data). |
 
@@ -39,7 +40,7 @@ The scripts find the data folders next to this one (`../ESCAPE-NA1 CURATED`, `..
 
 ## Running on ARC (step 4 onwards)
 
-Everything lives in one private folder, `~/ensf620/ESCAPE-NA1-HT` (see `config/arc.env`); the Python environment comes from `requirements-cluster.txt` (exact versions, tested together). See `slurm/README.md` for the copy commands and the jobs.
+Everything lives in one private folder, `~/ensf620/ESCAPE-NA1-HT` (see `config/arc.env`); the Python environment comes from `requirements-cluster.txt` (exact versions, tested together). Training charts go to W&B, project `ESCAPE-NA1-HT`: only numbers and settings, never images or patient IDs. See `slurm/README.md` for the copy commands, the W&B login and the jobs.
 
 ## Rules
 
