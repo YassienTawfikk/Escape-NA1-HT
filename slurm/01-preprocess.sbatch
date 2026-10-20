@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=ht-preprocess
 #SBATCH --account=all
-#SBATCH --partition=single
+#SBATCH --partition=cpu2019
 #SBATCH --time=04:00:00
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=60G
@@ -10,7 +10,7 @@
 # Submit from ~/ensf620/ESCAPE-NA1-HT after the setup job:   sbatch code/slurm/01-preprocess.sbatch
 # Success: logs/ht-preprocess-<job ID>.out shows "PREPROCESSING DONE"; the summary is in
 # nnUNet_preprocessed/Preprocessing Report.md. Afterwards "seff <job ID>" shows the time and memory really used.
-# 8 CPUs and 60G stay inside the per-user limit of the single partition (8 CPUs, 64 GB).
+# cpu2019 nodes have 40 CPUs and 185 GB. ARC refuses 8-CPU jobs on the single partition (tested 2026-10-20).
 set -eo pipefail
 source "${ENSF_ROOT:-$HOME/ensf620/ESCAPE-NA1-HT}/code/config/arc.env"
 echo "Job ${SLURM_JOB_ID:-none} on $(hostname), $(date)"

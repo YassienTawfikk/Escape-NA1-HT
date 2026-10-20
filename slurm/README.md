@@ -4,8 +4,8 @@ Job scripts for ARC. Submit them from `~/ensf620/ESCAPE-NA1-HT`; each writes its
 
 | Job | What it does | Asks for | When |
 |---|---|---|---|
-| `00-setup-env.sbatch` | Builds the Python environment (`~/ensf620/ESCAPE-NA1-HT/venv`) from `requirements-cluster.txt`, then runs `tests/run-synthetic-test.sh`: the whole pipeline on fake data, including a 1-epoch CPU training and a prediction. Log ends with `SETUP OK`. | `single`, 8 CPUs, 16 GB, 2 h | once (again only if `requirements-cluster.txt` changes) |
-| `01-preprocess.sbatch` | Step 4 on the real data: checks the copy (MD5 of every file), runs nnU-Net planning and preprocessing for Mixed, CT and MRI, puts our rounds in place. Summary: `nnUNet_preprocessed/Preprocessing Report.md`. | `single`, 8 CPUs, 60 GB, 4 h | once, before training |
+| `00-setup-env.sbatch` | Builds the Python environment (`~/ensf620/ESCAPE-NA1-HT/venv`) from `requirements-cluster.txt`, then runs `tests/run-synthetic-test.sh`: the whole pipeline on fake data, including a 1-epoch CPU training and a prediction. Log ends with `SETUP OK`. | `cpu2019`, 8 CPUs, 16 GB, 2 h | once (again only if `requirements-cluster.txt` changes) |
+| `01-preprocess.sbatch` | Step 4 on the real data: checks the copy (MD5 of every file), runs nnU-Net planning and preprocessing for Mixed, CT and MRI, puts our rounds in place. Summary: `nnUNet_preprocessed/Preprocessing Report.md`. | `cpu2019`, 8 CPUs, 60 GB, 4 h | once, before training |
 | training array, evaluation | later | | |
 
 ## 1. Copy to ARC (PowerShell on the PC, on campus or VPN)
