@@ -8,6 +8,7 @@ Job scripts for ARC. Submit them from `~/ensf620/ESCAPE-NA1-HT`; each writes its
 | `01-preprocess.sbatch` | Step 4 on the real data: checks the copy (MD5 of every file), runs nnU-Net planning and preprocessing for Mixed, CT and MRI, puts our rounds in place. Summary: `nnUNet_preprocessed/Preprocessing Report.md`. | `cpu2019`, 8 CPUs, 60 GB, 4 h | once, before training |
 | `02-pilot.sbatch` | GPU pilot: trains the Mixed model on Round 1 for 5 epochs (instead of 250) with `scripts/05-train-round.py`, then predicts Round 1's test cases. Measures the time per epoch and the GPU memory, CPUs and RAM used; its files go to `pilot/`, apart from the real runs. Log ends with `PILOT DONE`. | 1 GPU (A100, H100 or L40S, whichever starts first), 12 CPUs, 64 GB, 2 h | once, before the training array |
 | `03-train.sbatch` | Step 5, one job array: each task trains one model for one round (`scripts/05-train-round.py`), then predicts that round's test cases (`scripts/06-predict-round.py`). Tasks 1-5 = Mixed Rounds 1-5, 6-10 = CT, 11-15 = MRI. A finished training is not repeated; existing predictions are kept. Log of each task ends with `TASK DONE`. | per task: 1 GPU, 12 CPUs, 64 GB, 6 h; at most 4 tasks at once | Mixed now (tasks 1-5), CT and MRI later |
+| `unpack.sbatch` | One-time unpack of a dataset's preprocessed files (`scripts/unpack-datasets.py`), so that several trainings of that dataset can start at the same moment without writing the same files. CT and MRI by default; the pilot already unpacked Mixed. Log ends with `UNPACK DONE`. | `cpu2019`, 8 CPUs, 32 GB, 1 h | once, before the first CT and MRI trainings |
 | evaluation | later | | |
 
 `single` can't be used: ARC refuses jobs with 8 CPUs there.
@@ -64,7 +65,14 @@ sbatch code/slurm/03-train.sbatch                    # tasks 1-5: Mixed, Rounds 
 squeue --me                                          # running tasks show as <array ID>_<task>
 ```
 
-Later: `sbatch --array=6-15%4 code/slurm/03-train.sbatch` for CT and MRI. A task that failed or ran out of time is submitted again on its own, e.g. `sbatch --array=3 code/slurm/03-train.sbatch`: it continues from its last checkpoint (saved every 50 epochs).
+CT and MRI: unpack their data once, and let the trainings wait for it:
+
+```bash
+unpack=$(sbatch --parsable code/slurm/unpack.sbatch)
+sbatch --dependency=afterok:$unpack --array=6-15 code/slurm/03-train.sbatch
+```
+
+Without `%4` after the task numbers, as many tasks run at once as ARC gives GPUs (at most 4 per GPU partition). A task that failed or ran out of time is submitted again on its own, e.g. `sbatch --array=3 code/slurm/03-train.sbatch`: it continues from its last checkpoint (saved every 50 epochs).
 
 ## 6. Check
 

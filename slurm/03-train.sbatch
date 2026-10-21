@@ -16,7 +16,8 @@
 # At most 4 tasks run at once (%4): ARC allows 4 GPUs per user. Each task needs about 2.6 h (pilot on an L40S).
 # Submit from ~/ensf620/ESCAPE-NA1-HT:
 #   sbatch code/slurm/03-train.sbatch                     Mixed, Rounds 1-5
-#   sbatch --array=6-15%4 code/slurm/03-train.sbatch      CT and MRI (later)
+#   unpack=$(sbatch --parsable code/slurm/unpack.sbatch)  CT and MRI: unpack their data once first, then
+#   sbatch --dependency=afterok:$unpack --array=6-15 code/slurm/03-train.sbatch
 #   sbatch --array=3 code/slurm/03-train.sbatch           one task again (continues from its last checkpoint)
 # A finished training is not repeated, and existing predictions are kept.
 # Logs: logs/ht-train-<array job ID>_<task>.out. W&B: one run per task, named like Mixed-round1.
