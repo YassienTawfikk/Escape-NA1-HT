@@ -10,6 +10,7 @@ Job scripts for ARC. Submit them from `~/ensf620/ESCAPE-NA1-HT`; each writes its
 | `03-train.sbatch` | Step 5, one job array: each task trains one model for one round (`scripts/05-train-round.py`), then predicts that round's test cases (`scripts/06-predict-round.py`). Tasks 1-5 = Mixed Rounds 1-5, 6-10 = CT, 11-15 = MRI. A finished training is not repeated; existing predictions are kept. Log of each task ends with `TASK DONE`. | per task: 1 GPU, 12 CPUs, 64 GB, 6 h; at most 4 tasks at once | Mixed now (tasks 1-5), CT and MRI later |
 | `unpack.sbatch` | One-time unpack of a dataset's preprocessed files (`scripts/unpack-datasets.py`), so that several trainings of that dataset can start at the same moment without writing the same files. CT and MRI by default; the pilot already unpacked Mixed. Log ends with `UNPACK DONE`. | `cpu2019`, 8 CPUs, 32 GB, 1 h | once, before the first CT and MRI trainings |
 | `04-evaluate.sbatch` | Steps 7 and 8: first a known-answer test of the evaluation code on synthetic data (`tests/run-evaluation-test.sh`), then every prediction in `predictions/` scored against the radiologist's masks (`scripts/07-evaluate.py`), then the statistics (`scripts/08-statistics.py`): `results/Results Report.md`, `Summary.json`, figures, and the W&B run `evaluation`. A comparison whose trainings are not all finished shows as pending. Log ends with `EVALUATION DONE`. | `cpu2019`, 8 CPUs, 16 GB, 1 h | any time (it redoes everything in a few minutes); the final results once all trainings are done |
+| `05-repeat.sbatch` | The retraining check: trains one model for one round a second time, from a different random start (Mixed, Round 1 by default), into `repeat/nnUNet_results/`, then predicts that round's test patients into `predictions/Mixed-repeat/round_1/`. The original trainings are not touched. W&B run `Mixed-round1-repeat`, group `repeat`. Log ends with `REPEAT DONE`. | 1 GPU, 12 CPUs, 64 GB, 6 h | once, then the evaluation again |
 
 `single` can't be used: ARC refuses jobs with 8 CPUs there.
 
@@ -99,7 +100,17 @@ Copy the results back to the PC (from WSL Ubuntu); `Per-Patient Metrics.csv` and
 rsync -rth --partial --info=progress2 yassien.tawfik@arc.ucalgary.ca:ensf620/ESCAPE-NA1-HT/results/ "/mnt/e/ESCAPE-NA1 HT PROJECT/05 - Results/"
 ```
 
-## 7. Check
+## 7. Retraining check (on ARC)
+
+One round trained a second time from a different random start, to see how much the results move from retraining alone. The evaluation waits for it, then fills in section 4 of `results/Results Report.md`:
+
+```bash
+cd ~/ensf620/ESCAPE-NA1-HT
+rep=$(sbatch --parsable code/slurm/05-repeat.sbatch Mixed 1)
+sbatch --dependency=afterok:$rep code/slurm/04-evaluate.sbatch
+```
+
+## 8. Check
 
 ```bash
 tail -n 3 logs/ht-setup-*.out           # ... SETUP OK
@@ -107,6 +118,7 @@ tail -n 3 logs/ht-preprocess-*.out      # ... PREPROCESSING DONE
 cat "nnUNet_preprocessed/Preprocessing Report.md"
 tail -n 4 logs/ht-train-<array ID>_*.out   # ... TASK DONE for each task
 tail -n 3 logs/ht-evaluate-*.out        # ... EVALUATION DONE
+tail -n 3 logs/ht-repeat-*.out          # ... REPEAT DONE
 sacct -j <array ID> -X --format=JobID,State,ExitCode,Elapsed,NodeList
 seff <job ID>                           # time and memory really used, to size the next jobs
 ```
