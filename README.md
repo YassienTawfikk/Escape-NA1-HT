@@ -21,9 +21,9 @@ Code for the ENSF 620 project *Can One Model Segment Haemorrhagic Transformation
 | 1 | `scripts/01-build-cases.py` | PC | `01 - Cases/`, `02 - Tables/Cases.csv` | done |
 | 2 | `scripts/02-make-folds.py` | PC | `03 - Splits/` | done |
 | 3 | `scripts/03-export-nnunet.py` | PC | `04 - nnU-Net Inputs/` | done |
-| 4 | `scripts/04-preprocess-nnunet.py` (job `slurm/01-preprocess.sbatch`) | ARC | `~/ensf620/ESCAPE-NA1-HT/nnUNet_preprocessed/` | ready |
-| 5 | `scripts/05-train-round.py`: one model, one round. First the GPU pilot (`slurm/02-pilot.sbatch`), then one job array of 16 runs (3 models x 5 rounds + 1 repeat) | ARC | `~/ensf620/ESCAPE-NA1-HT/nnUNet_results/` | pilot ready; array later |
-| 6 | `scripts/06-predict-round.py`: each round's test cases | ARC | `~/ensf620/ESCAPE-NA1-HT/predictions/` | ready (tested on synthetic data) |
+| 4 | `scripts/04-preprocess-nnunet.py` (job `slurm/01-preprocess.sbatch`) | ARC | `~/ensf620/ESCAPE-NA1-HT/nnUNet_preprocessed/` | done |
+| 5 | `scripts/05-train-round.py`: one model, one round. GPU pilot (`slurm/02-pilot.sbatch`) done; the trainings run as one job array (`slurm/03-train.sbatch`): Mixed first, then CT and MRI, then 1 repeat run | ARC | `~/ensf620/ESCAPE-NA1-HT/nnUNet_results/` | Mixed ready |
+| 6 | `scripts/06-predict-round.py`: each round's test cases, run by the same array task after its training | ARC | `~/ensf620/ESCAPE-NA1-HT/predictions/` | ready (pilot: 69 cases in 9 min) |
 | 7 | Evaluate and statistics | PC | `05 - Results/` | later |
 
 ## Running on the PC (steps 1-3)

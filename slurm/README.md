@@ -7,7 +7,8 @@ Job scripts for ARC. Submit them from `~/ensf620/ESCAPE-NA1-HT`; each writes its
 | `00-setup-env.sbatch` | Builds the Python environment (`~/ensf620/ESCAPE-NA1-HT/venv`) from `requirements-cluster.txt`, adds the W&B trainers (`nnunet/`) to nnU-Net, then runs `tests/run-synthetic-test.sh`: the whole pipeline on fake data, including a 1-epoch CPU training with W&B (offline) and a prediction. Log ends with `SETUP OK`. | `cpu2019`, 8 CPUs, 16 GB, 2 h | once; again when `requirements-cluster.txt` or `nnunet/` changes (it then only installs what changed) |
 | `01-preprocess.sbatch` | Step 4 on the real data: checks the copy (MD5 of every file), runs nnU-Net planning and preprocessing for Mixed, CT and MRI, puts our rounds in place. Summary: `nnUNet_preprocessed/Preprocessing Report.md`. | `cpu2019`, 8 CPUs, 60 GB, 4 h | once, before training |
 | `02-pilot.sbatch` | GPU pilot: trains the Mixed model on Round 1 for 5 epochs (instead of 250) with `scripts/05-train-round.py`, then predicts Round 1's test cases. Measures the time per epoch and the GPU memory, CPUs and RAM used; its files go to `pilot/`, apart from the real runs. Log ends with `PILOT DONE`. | 1 GPU (A100, H100 or L40S, whichever starts first), 12 CPUs, 64 GB, 2 h | once, before the training array |
-| training array, evaluation | later | | |
+| `03-train.sbatch` | Step 5, one job array: each task trains one model for one round (`scripts/05-train-round.py`), then predicts that round's test cases (`scripts/06-predict-round.py`). Tasks 1-5 = Mixed Rounds 1-5, 6-10 = CT, 11-15 = MRI. A finished training is not repeated; existing predictions are kept. Log of each task ends with `TASK DONE`. | per task: 1 GPU, 12 CPUs, 64 GB, 6 h; at most 4 tasks at once | Mixed now (tasks 1-5), CT and MRI later |
+| evaluation | later | | |
 
 `single` can't be used: ARC refuses jobs with 8 CPUs there.
 
@@ -53,11 +54,25 @@ squeue --me --start                     # estimated start time while it waits
 
 Afterwards: `tail -n 25 logs/ht-pilot-<job ID>.out` (time per epoch and the estimate for 250 epochs), `seff <job ID>`, and the run `pilot-Mixed-round1` in W&B (project `ESCAPE-NA1-HT`). GPU partitions allow at most 24 hours per job and 4 GPUs per user at once.
 
-## 5. Check
+Pilot result (2026-10-20, L40S): 33 s per epoch (about 2.3 h for 250), 11 GB of GPU memory, 42 GB of RAM, 69 test cases predicted in 9 min; a full run is about 2.6 h.
+
+## 5. Training (on ARC)
+
+```bash
+cd ~/ensf620/ESCAPE-NA1-HT
+sbatch code/slurm/03-train.sbatch                    # tasks 1-5: Mixed, Rounds 1-5
+squeue --me                                          # running tasks show as <array ID>_<task>
+```
+
+Later: `sbatch --array=6-15%4 code/slurm/03-train.sbatch` for CT and MRI. A task that failed or ran out of time is submitted again on its own, e.g. `sbatch --array=3 code/slurm/03-train.sbatch`: it continues from its last checkpoint (saved every 50 epochs).
+
+## 6. Check
 
 ```bash
 tail -n 3 logs/ht-setup-*.out           # ... SETUP OK
 tail -n 3 logs/ht-preprocess-*.out      # ... PREPROCESSING DONE
 cat "nnUNet_preprocessed/Preprocessing Report.md"
+tail -n 4 logs/ht-train-<array ID>_*.out   # ... TASK DONE for each task
+sacct -j <array ID> -X --format=JobID,State,ExitCode,Elapsed,NodeList
 seff <job ID>                           # time and memory really used, to size the next jobs
 ```
