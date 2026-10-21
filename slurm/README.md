@@ -9,7 +9,7 @@ Job scripts for ARC. Submit them from `~/ensf620/ESCAPE-NA1-HT`; each writes its
 | `02-pilot.sbatch` | GPU pilot: trains the Mixed model on Round 1 for 5 epochs (instead of 250) with `scripts/05-train-round.py`, then predicts Round 1's test cases. Measures the time per epoch and the GPU memory, CPUs and RAM used; its files go to `pilot/`, apart from the real runs. Log ends with `PILOT DONE`. | 1 GPU (A100, H100 or L40S, whichever starts first), 12 CPUs, 64 GB, 2 h | once, before the training array |
 | `03-train.sbatch` | Step 5, one job array: each task trains one model for one round (`scripts/05-train-round.py`), then predicts that round's test cases (`scripts/06-predict-round.py`). Tasks 1-5 = Mixed Rounds 1-5, 6-10 = CT, 11-15 = MRI. A finished training is not repeated; existing predictions are kept. Log of each task ends with `TASK DONE`. | per task: 1 GPU, 12 CPUs, 64 GB, 6 h; at most 4 tasks at once | Mixed now (tasks 1-5), CT and MRI later |
 | `unpack.sbatch` | One-time unpack of a dataset's preprocessed files (`scripts/unpack-datasets.py`), so that several trainings of that dataset can start at the same moment without writing the same files. CT and MRI by default; the pilot already unpacked Mixed. Log ends with `UNPACK DONE`. | `cpu2019`, 8 CPUs, 32 GB, 1 h | once, before the first CT and MRI trainings |
-| evaluation | later | | |
+| `04-evaluate.sbatch` | Steps 7 and 8: first a known-answer test of the evaluation code on synthetic data (`tests/run-evaluation-test.sh`), then every prediction in `predictions/` scored against the radiologist's masks (`scripts/07-evaluate.py`), then the statistics (`scripts/08-statistics.py`): `results/Results Report.md`, `Summary.json`, figures, and the W&B run `evaluation`. A comparison whose trainings are not all finished shows as pending. Log ends with `EVALUATION DONE`. | `cpu2019`, 8 CPUs, 16 GB, 1 h | any time (it redoes everything in a few minutes); the final results once all trainings are done |
 
 `single` can't be used: ARC refuses jobs with 8 CPUs there.
 
@@ -74,13 +74,39 @@ sbatch --dependency=afterok:$unpack --array=6-15 code/slurm/03-train.sbatch
 
 Without `%4` after the task numbers, as many tasks run at once as ARC gives GPUs (at most 4 per GPU partition). A task that failed or ran out of time is submitted again on its own, e.g. `sbatch --array=3 code/slurm/03-train.sbatch`: it continues from its last checkpoint (saved every 50 epochs).
 
-## 6. Check
+## 6. Evaluation (steps 7 and 8)
+
+Once, from WSL Ubuntu on the office PC: copy `Cases.csv` (MRI sequence and bleed type of each patient, for the failure breakdowns) into `tables/` on ARC:
+
+```bash
+rsync -th --chmod=D700,F600 "/mnt/e/ESCAPE-NA1 HT PROJECT/02 - Tables/Cases.csv" yassien.tawfik@arc.ucalgary.ca:ensf620/ESCAPE-NA1-HT/tables/
+```
+
+Then on ARC:
+
+```bash
+cd ~/ensf620/ESCAPE-NA1-HT
+sbatch code/slurm/04-evaluate.sbatch
+tail -n 25 logs/ht-evaluate-<job ID>.out                # the answer, or what it is still waiting for
+cat "results/Results Report.md"
+```
+
+To run it as soon as a training array ends: `sbatch --dependency=afterany:<array ID> code/slurm/04-evaluate.sbatch`. In W&B the run is `evaluation` (`evaluation-partial` while trainings are missing), group `evaluation`: summary numbers and tables only.
+
+Copy the results back to the PC (from WSL Ubuntu); `Per-Patient Metrics.csv` and `Paired Differences.csv` hold Case IDs, so they stay on ARC and the PC:
+
+```bash
+rsync -rth --partial --info=progress2 yassien.tawfik@arc.ucalgary.ca:ensf620/ESCAPE-NA1-HT/results/ "/mnt/e/ESCAPE-NA1 HT PROJECT/05 - Results/"
+```
+
+## 7. Check
 
 ```bash
 tail -n 3 logs/ht-setup-*.out           # ... SETUP OK
 tail -n 3 logs/ht-preprocess-*.out      # ... PREPROCESSING DONE
 cat "nnUNet_preprocessed/Preprocessing Report.md"
 tail -n 4 logs/ht-train-<array ID>_*.out   # ... TASK DONE for each task
+tail -n 3 logs/ht-evaluate-*.out        # ... EVALUATION DONE
 sacct -j <array ID> -X --format=JobID,State,ExitCode,Elapsed,NodeList
 seff <job ID>                           # time and memory really used, to size the next jobs
 ```
