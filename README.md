@@ -10,7 +10,7 @@ Code for the ENSF 620 project *Can One Model Segment Haemorrhagic Transformation
 |---|---|
 | `config/` | `study.ini`: every fixed choice (data, folds, preprocessing, training, analysis). `arc.env`: the folders on ARC. |
 | `scripts/` | The steps, run in order; `common.py` holds the shared helpers. |
-| `nnunet/` | Add-on for nnU-Net: a trainer that trains exactly like `nnUNetTrainer_250epochs` and also sends its training charts to W&B. |
+| `nnunet/` | Add-on for nnU-Net: trainers that train exactly like nnU-Net's own and also send their training charts to W&B (`nnUNetTrainer_WandB.py`), and `install.sh`, which puts them where nnU-Net looks for trainers. |
 | `slurm/` | Job scripts for ARC. |
 | `tests/` | The whole pipeline on synthetic data with known answers (no patient data). |
 
@@ -22,7 +22,7 @@ Code for the ENSF 620 project *Can One Model Segment Haemorrhagic Transformation
 | 2 | `scripts/02-make-folds.py` | PC | `03 - Splits/` | done |
 | 3 | `scripts/03-export-nnunet.py` | PC | `04 - nnU-Net Inputs/` | done |
 | 4 | `scripts/04-preprocess-nnunet.py` (job `slurm/01-preprocess.sbatch`) | ARC | `~/ensf620/ESCAPE-NA1-HT/nnUNet_preprocessed/` | ready |
-| 5 | Train: one Slurm job array, 16 runs (3 models x 5 rounds + 1 repeat) | ARC | `~/ensf620/ESCAPE-NA1-HT/nnUNet_results/` | later |
+| 5 | `scripts/05-train-round.py`: one model, one round. First the GPU pilot (`slurm/02-pilot.sbatch`), then one job array of 16 runs (3 models x 5 rounds + 1 repeat) | ARC | `~/ensf620/ESCAPE-NA1-HT/nnUNet_results/` | pilot ready; array later |
 | 6 | `scripts/06-predict-round.py`: each round's test cases | ARC | `~/ensf620/ESCAPE-NA1-HT/predictions/` | ready (tested on synthetic data) |
 | 7 | Evaluate and statistics | PC | `05 - Results/` | later |
 

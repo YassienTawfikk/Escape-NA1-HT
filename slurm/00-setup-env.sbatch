@@ -27,8 +27,7 @@ python -m pip install --quiet --disable-pip-version-check --requirement "$ENSF_C
 python -m pip check --disable-pip-version-check
 
 echo "== Adding the W&B trainers to nnU-Net (it only finds trainers inside its own folder)"
-VARIANTS="$(python -c 'import os, nnunetv2; print(os.path.join(nnunetv2.__path__[0], "training", "nnUNetTrainer", "variants"))')"
-cp "$ENSF_CODE/nnunet/nnUNetTrainer_WandB.py" "$VARIANTS/"
+bash "$ENSF_CODE/nnunet/install.sh"
 python - "$ENSF_CODE" <<'EOF'
 import os, platform, sys
 from importlib.metadata import version

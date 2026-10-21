@@ -1,12 +1,13 @@
 """Weights & Biases (W&B) logging for nnU-Net training, added for the ESCAPE-NA1 HT project.
 
-The two trainers below train exactly like nnU-Net's own nnUNetTrainer_250epochs and nnUNetTrainer_1epoch. They only
-add this: after every epoch, the numbers nnU-Net already prints (training and validation loss, pseudo Dice and its
-moving average, learning rate, epoch time) also go to W&B; after the final validation, its mean Dice. Nothing else
-leaves the cluster: no images, no patient IDs and no console output (console capture is off).
+The trainers below train exactly like nnU-Net's own nnUNetTrainer_250epochs (the study), nnUNetTrainer_5epochs (the
+GPU pilot) and nnUNetTrainer_1epoch (the synthetic test). They only add this: after every epoch, the numbers nnU-Net
+already prints (training and validation loss, pseudo Dice and its moving average, learning rate, epoch time) and the
+peak GPU memory also go to W&B; after the final validation, its mean Dice. Nothing else leaves the cluster: no
+images, no patient IDs and no console output (console capture is off).
 
-nnU-Net only finds trainers inside its own package, so slurm/00-setup-env.sbatch copies this file into
-nnunetv2/training/nnUNetTrainer/variants/ in the venv.
+nnU-Net only finds trainers inside its own package, so nnunet/install.sh (run by the setup and training jobs)
+copies this file into nnunetv2/training/nnUNetTrainer/variants/ in the venv.
 
 Settings come from environment variables (config/arc.env and the job scripts):
     WANDB_ENTITY, WANDB_PROJECT   where the runs go
@@ -19,9 +20,10 @@ import json
 import os
 import uuid
 
+import torch
 from batchgenerators.utilities.file_and_folder_operations import isfile, join
 from nnunetv2.training.nnUNetTrainer.variants.training_length.nnUNetTrainer_Xepochs import (
-    nnUNetTrainer_1epoch, nnUNetTrainer_250epochs)
+    nnUNetTrainer_1epoch, nnUNetTrainer_5epochs, nnUNetTrainer_250epochs)
 
 RUN_ID_FILE = "wandb_run_id.txt"
 
@@ -76,17 +78,32 @@ class _WandBLogging:
         super().on_train_start()
         self._wandb_start()
 
+    def _gpu_memory_peak_gb(self):
+        if self.device.type != "cuda":
+            return None
+        return torch.cuda.max_memory_reserved(self.device) / 1e9
+
     def on_epoch_end(self):
         epoch = self.current_epoch
         super().on_epoch_end()
         log = self.logger.my_fantastic_logging
-        self._wandb_log({"epoch": epoch,
-                         "train/loss": float(log["train_losses"][-1]),
-                         "val/loss": float(log["val_losses"][-1]),
-                         "val/pseudo_dice": float(log["mean_fg_dice"][-1]),
-                         "val/pseudo_dice_ema": float(log["ema_fg_dice"][-1]),
-                         "learning_rate": float(log["lrs"][-1]),
-                         "epoch_time_s": float(log["epoch_end_timestamps"][-1] - log["epoch_start_timestamps"][-1])})
+        values = {"epoch": epoch,
+                  "train/loss": float(log["train_losses"][-1]),
+                  "val/loss": float(log["val_losses"][-1]),
+                  "val/pseudo_dice": float(log["mean_fg_dice"][-1]),
+                  "val/pseudo_dice_ema": float(log["ema_fg_dice"][-1]),
+                  "learning_rate": float(log["lrs"][-1]),
+                  "epoch_time_s": float(log["epoch_end_timestamps"][-1] - log["epoch_start_timestamps"][-1])}
+        gpu = self._gpu_memory_peak_gb()
+        if gpu is not None:
+            values["gpu_memory_peak_gb"] = gpu
+        self._wandb_log(values)
+
+    def on_train_end(self):
+        super().on_train_end()
+        gpu = self._gpu_memory_peak_gb()
+        if gpu is not None:
+            self.print_to_log_file(f"Peak GPU memory during training: {gpu:.1f} GB")
 
     def perform_actual_validation(self, save_probabilities: bool = False):
         super().perform_actual_validation(save_probabilities)
@@ -105,6 +122,10 @@ class _WandBLogging:
 
 class nnUNetTrainer_250epochs_WandB(_WandBLogging, nnUNetTrainer_250epochs):
     """The study's trainer: nnUNetTrainer_250epochs plus W&B logging."""
+
+
+class nnUNetTrainer_5epochs_WandB(_WandBLogging, nnUNetTrainer_5epochs):
+    """For the GPU pilot: nnUNetTrainer_5epochs plus W&B logging."""
 
 
 class nnUNetTrainer_1epoch_WandB(_WandBLogging, nnUNetTrainer_1epoch):
