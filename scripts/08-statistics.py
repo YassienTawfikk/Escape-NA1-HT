@@ -12,7 +12,7 @@ Reads the per-patient scores of step 7 and runs the analysis fixed in the propos
      reading at other margins, and a paired t-test version as a cross-check.
   3. Exploratory: failures (Dice below 0.5) by scan type, MRI sequence, bleed type and bleed size; how well each
      model's bleed volume agrees with the radiologist's (Bland-Altman, on a log scale); the retraining check (a
-     repeat run, once there is one).
+     repeat run, once there is one); and runs trained for another number of epochs (the longer training).
 A comparison is only made once every round of both its models is scored; until then it shows as pending.
 
 Usage (after 'source code/config/arc.env' and activating the venv; slurm/04-evaluate.sbatch does both):
@@ -34,6 +34,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import subprocess
 import time
 import zlib
@@ -185,6 +186,15 @@ def rounds_word(ks):
     return f"Round {ks[0]}" if len(ks) == 1 else f"Rounds {', '.join(str(k) for k in ks)}"
 
 
+def training_text(trainers):
+    """'nnUNetTrainer_1000epochs_WandB' -> '1000 epochs'; nnU-Net's default trainer has 1000."""
+    out = []
+    for t in trainers:
+        m = re.search(r"_(\d+)epochs?", t)
+        out.append(f"{m.group(1)} epochs" if m else ("1000 epochs" if t in ("nnUNetTrainer", "nnUNetTrainer_WandB") else t))
+    return ", ".join(out) or "-"
+
+
 def rounds_text(ks, n_folds):
     if not ks:
         return "none"
@@ -270,12 +280,15 @@ def analyse(cfg, log, info, scores, details, notes):
             if d:
                 S["test_dice_by_round"].append({"label": label, "round": k, "patients": len(d), "mean": float(np.mean(d))})
 
-    # retraining check: a repeat run against the original run of the same model and round
-    S["retraining"] = []
+    # extra runs against the original run of the same model and round: the retraining check (a repeat, same
+    # trainer) and, apart, runs trained for another number of epochs (exploratory)
+    S["retraining"], S["other_training"] = [], []
+    study_trainer = info["study"]["trainer"]
     for r in info["runs"]:
         if r["main"] or not scores.get(r["run"]):
             continue
         run, model = r["run"], r["model"]
+        same = r.get("trainers", [study_trainer]) == [study_trainer]
         original = scores.get(model, {})
         for k in r["rounds_scored"]:
             if k not in runs[model]["rounds_scored"]:
@@ -288,14 +301,15 @@ def analyse(cfg, log, info, scores, details, notes):
                 o = np.array([original[c]["dice"] for c in ps])
                 n = np.array([scores[run][c]["dice"] for c in ps])
                 row = {"run": run, "model": model, "round": k, "scan": scan, "patients": len(ps),
-                       "original_mean": float(o.mean()), "repeat_mean": float(n.mean()),
+                       "training": training_text(r.get("trainers", [study_trainer])),
+                       "original_mean": float(o.mean()), "run_mean": float(n.mean()),
                        "change": float(n.mean() - o.mean()), "mean_patient_change": float(np.abs(n - o).mean())}
                 partner = scores.get(scan if model == "Mixed" else "Mixed", {})
-                if all(c in partner for c in ps):           # the round's comparison, original vs with the repeat
+                if all(c in partner for c in ps):           # the round's comparison, with the original and this run
                     q = np.array([partner[c]["dice"] for c in ps])
                     row["difference_original"] = float((o - q).mean() if model == "Mixed" else (q - o).mean())
-                    row["difference_repeat"] = float((n - q).mean() if model == "Mixed" else (q - n).mean())
-                S["retraining"].append(row)
+                    row["difference_run"] = float((n - q).mean() if model == "Mixed" else (q - n).mean())
+                S["retraining" if same else "other_training"].append(row)
 
     # failures by scan type, MRI sequence, bleed type and bleed size (exploratory)
     volume = {c: int(log[c]["Mask Voxels"]) * float(log[c]["True Voxel Volume (mm3)"]) / 1000 for c in log}
@@ -346,6 +360,18 @@ def analyse(cfg, log, info, scores, details, notes):
 
 
 # ---- the report ----
+
+def extra_run_rows(rows, with_training=False):
+    """Table rows for runs compared with the original run of their model and round (sections 4 and 7)."""
+    out = []
+    for r in rows:
+        dd = f"{r['difference_original']:+.3f}, {r['difference_run']:+.3f}" if "difference_run" in r else "pending"
+        training = f" {r['training']} |" if with_training else ""
+        out.append(f"| {r['run']} ({r['scan']} patients) |{training} {r['round']} | {r['patients']} | "
+                   f"{r['original_mean']:.3f} | {r['run_mean']:.3f} | {r['change']:+.3f} | "
+                   f"{r['mean_patient_change']:.3f} | {dd} |")
+    return out
+
 
 def share(k, n):
     return "pending" if n == 0 else f"{k} of {n} ({100 * k / n:.0f}%)"
@@ -435,11 +461,7 @@ def report(S, figures):
               "training and with the repeat.", "",
               "| Run | Round | Patients | Original mean Dice | Repeat mean Dice | Change | Mean change per patient | "
               "Mean difference: original, repeat |", "|---|---|---|---|---|---|---|---|"]
-        for r in S["retraining"]:
-            dd = (f"{r['difference_original']:+.3f}, {r['difference_repeat']:+.3f}" if "difference_repeat" in r
-                  else "pending")
-            L.append(f"| {r['run']} ({r['scan']} patients) | {r['round']} | {r['patients']} | {r['original_mean']:.3f} | "
-                     f"{r['repeat_mean']:.3f} | {r['change']:+.3f} | {r['mean_patient_change']:.3f} | {dd} |")
+        L += extra_run_rows(S["retraining"])
 
     L += ["", f"## 5. Failures (Dice {fail}), exploratory", "",
           "Patterns, not proof of cause. Mixed model: all its patients in the group; single-scan model: the group's "
@@ -460,6 +482,20 @@ def report(S, figures):
         lim = "-" if v["ratio"] is None else f"{v['loa_low']:.2f} to {v['loa_high']:.2f}"
         avg = "-" if v["ratio"] is None else f"{v['ratio']:.2f}"
         L.append(f"| {v['label']} | {v['rounds']} | {v['patients']} | {v['no_bleed_predicted']} | {avg} | {lim} |")
+
+    L += ["", "## 7. Longer training, exploratory", ""]
+    if not S["other_training"]:
+        L.append("No run with another number of epochs yet (`slurm/06-longer.sbatch`: Mixed, Round 1, 1000 epochs, "
+                 "predicted into `predictions/Mixed-1000epochs/round_1/`).")
+    else:
+        L += ["The same model and round trained from scratch for another number of epochs, on the same test patients; "
+              "outside the study's comparison, which keeps 250 epochs for all three models. Read each change against "
+              "the retraining check (section 4): a change much larger than the repeat's is likely due to the training "
+              "length, not chance. Last column: that round's mean difference, Mixed minus single-scan model, with the "
+              "original training and with this one.", "",
+              "| Run | Training | Round | Patients | Original mean Dice | This run's mean Dice | Change | "
+              "Mean change per patient | Mean difference: original, this run |", "|---|---|---|---|---|---|---|---|---|"]
+        L += extra_run_rows(S["other_training"], with_training=True)
 
     L += ["", "## Runs scored", "", "| Run | Rounds scored | Predictions | Not finished | Left out |", "|---|---|---|---|---|"]
     for name, r in S["runs"].items():
@@ -666,11 +702,13 @@ def wandb_content(S):
                              [[v["label"], v["rounds"], v["patients"], v["no_bleed_predicted"], v["ratio"],
                                v["loa_low"], v["loa_high"]] for v in S["volume_agreement"]]),
     }
-    if S["retraining"]:
-        tables["retraining"] = (["Run", "Round", "Scan type", "Patients", "Original mean Dice", "Repeat mean Dice",
-                                 "Change", "Mean change per patient"],
-                                [[r["run"], r["round"], r["scan"], r["patients"], r["original_mean"], r["repeat_mean"],
-                                  r["change"], r["mean_patient_change"]] for r in S["retraining"]])
+    for key in ("retraining", "other_training"):
+        if not S[key]:
+            continue
+        tables[key] = (["Run", "Training", "Round", "Scan type", "Patients", "Original mean Dice", "This run's mean Dice",
+                        "Change", "Mean change per patient"],
+                       [[r["run"], r["training"], r["round"], r["scan"], r["patients"], r["original_mean"], r["run_mean"],
+                         r["change"], r["mean_patient_change"]] for r in S[key]])
     return summary, tables
 
 

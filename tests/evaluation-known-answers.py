@@ -9,7 +9,8 @@
 Scenarios (CT patients and MRI patients are judged separately, as in the study):
   enough      CT: the Mixed and CT models make the same predictions, so every difference is exactly 0 ->
               Equivalent. MRI: Mixed perfect, the MRI model predicts nothing (every difference +1) -> Better.
-              Answer: one model is enough. Plus a repeat run (Mixed-repeat, Round 1) that misses part of each bleed.
+              Answer: one model is enough. Plus a repeat run (Mixed-repeat, Round 1) that misses part of each bleed,
+              and a longer training (Mixed-1000epochs, Round 1, another trainer) that is perfect: reported apart.
   not-enough  CT: Mixed predicts nothing, the CT model is perfect (every difference -1) -> Worse. MRI: half the
               patients +1, half -1 (mean 0, wide interval) -> Inconclusive. Answer: not shown to be enough.
   partial     only Mixed (all rounds) and CT (Rounds 1 and 2), plus one MRI round made with another trainer:
@@ -35,6 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import common as C
 
 OTHER_TRAINER = "nnUNetTrainer_5epochs_WandB"
+LONGER_TRAINER = "nnUNetTrainer_1000epochs_WandB"
 
 
 def env(var):
@@ -89,7 +91,8 @@ def make(scenario):
         "enough": {"Mixed": (study[0], None, lambda c: "double" if c in ct else "same"),
                    "CT": (study[0], None, lambda c: "double"),
                    "MRI": (study[0], None, lambda c: "none"),
-                   "Mixed-repeat": (study[0], [1], lambda c: "half")},
+                   "Mixed-repeat": (study[0], [1], lambda c: "half"),
+                   "Mixed-1000epochs": (LONGER_TRAINER, [1], lambda c: "same")},
         "not-enough": {"Mixed": (study[0], None, lambda c: "none" if c in ct or c in odd else "same"),
                        "CT": (study[0], None, lambda c: "same"),
                        "MRI": (study[0], None, lambda c: "same" if c in odd else "none")},
@@ -114,7 +117,7 @@ def make(scenario):
                 ref = nib.load(str(inputs / log[c]["Mask File"]))
                 p, n_pred, n_both = shaped(kind(c), np.asarray(ref.dataobj))
                 save(p, ref, out / f"{c}.nii.gz")
-                if trainer == study[0]:
+                if trainer == study[0] or run != model:       # an extra run may use another trainer
                     n_mask = int(log[c]["Mask Voxels"])
                     expected["dice"].setdefault(run, {})[c] = [known_dice(n_pred, n_both, n_mask), n_pred, n_both]
                     kinds.setdefault(run, {})[c] = kind(c)
@@ -122,7 +125,7 @@ def make(scenario):
                     "trainer": trainer, "configuration": study[1], "checkpoint": study[2], "device": "cpu",
                     "seconds": 0, "cases": test["test"]}
             (out / "cases.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
-            key = "rounds_scored" if trainer == study[0] else "rounds_left_out"
+            key = "rounds_scored" if trainer == study[0] or run != model else "rounds_left_out"
             expected[key].setdefault(run, []).append(k)
     if scenario == "bad-grid":                   # one prediction cut by a slice: no longer on its mask's grid
         c = ct[0]
@@ -232,8 +235,18 @@ def check():
         for r in rt:
             ps = [c for c in E["dice"]["Mixed-repeat"] if modality[c] == r["scan"]]
             mean = sum(E["dice"]["Mixed-repeat"][c][0] for c in ps) / len(ps)
-            ok(abs(r["repeat_mean"] - mean) < 1e-6 and r["patients"] == len(ps),
+            ok(abs(r["run_mean"] - mean) < 1e-6 and r["patients"] == len(ps),
                f"retraining check, {r['scan']}: repeat mean Dice {mean:.4f} over {len(ps)} patients")
+    if "Mixed-1000epochs" in E["dice"]:
+        ot = S["other_training"]
+        ok({r["scan"] for r in ot} == {"CT", "MRI"} and all(r["run"] == "Mixed-1000epochs" and r["round"] == 1
+                                                          and r["training"] == "1000 epochs" for r in ot),
+           "longer training: Mixed-1000epochs Round 1 (1000 epochs), CT and MRI patients, apart from the repeat")
+        for r in ot:
+            ps = [c for c in E["dice"]["Mixed-1000epochs"] if modality[c] == r["scan"]]
+            orig = sum(E["dice"]["Mixed"][c][0] for c in ps) / len(ps)
+            ok(abs(r["run_mean"] - 1.0) < 1e-9 and abs(r["original_mean"] - orig) < 1e-6,
+               f"longer training, {r['scan']}: mean Dice 1.000 against the original's {orig:.4f}")
 
     shared = [results / "Results Report.md", results / "Summary.json", results / "Evaluated Runs.json"]
     wandb_files = [p for p in Path(env("WANDB_DIR")).glob("wandb/offline-run-*/**/*") if p.is_file()]

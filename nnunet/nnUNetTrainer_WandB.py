@@ -1,7 +1,8 @@
 """Weights & Biases (W&B) logging for nnU-Net training, added for the ESCAPE-NA1 HT project.
 
-The trainers below train exactly like nnU-Net's own nnUNetTrainer_250epochs (the study), nnUNetTrainer_5epochs (the
-GPU pilot) and nnUNetTrainer_1epoch (the synthetic test). They only add this: after every epoch, the numbers nnU-Net
+The trainers below train exactly like nnU-Net's own nnUNetTrainer_250epochs (the study), nnUNetTrainer (its default
+1000 epochs: the exploratory longer training), nnUNetTrainer_5epochs (the GPU pilot) and nnUNetTrainer_1epoch (the
+synthetic test). They only add this: after every epoch, the numbers nnU-Net
 already prints (training and validation loss, pseudo Dice and its moving average, learning rate, epoch time) and the
 peak GPU memory also go to W&B; after the final validation, its mean Dice. Nothing else leaves the cluster: no
 images, no patient IDs and no console output (console capture is off).
@@ -22,6 +23,7 @@ import uuid
 
 import torch
 from batchgenerators.utilities.file_and_folder_operations import isfile, join
+from nnunetv2.training.nnUNetTrainer.nnUNetTrainer import nnUNetTrainer
 from nnunetv2.training.nnUNetTrainer.variants.training_length.nnUNetTrainer_Xepochs import (
     nnUNetTrainer_1epoch, nnUNetTrainer_5epochs, nnUNetTrainer_250epochs)
 
@@ -122,6 +124,10 @@ class _WandBLogging:
 
 class nnUNetTrainer_250epochs_WandB(_WandBLogging, nnUNetTrainer_250epochs):
     """The study's trainer: nnUNetTrainer_250epochs plus W&B logging."""
+
+
+class nnUNetTrainer_1000epochs_WandB(_WandBLogging, nnUNetTrainer):
+    """For the exploratory longer training: nnU-Net's default trainer (1000 epochs) plus W&B logging."""
 
 
 class nnUNetTrainer_5epochs_WandB(_WandBLogging, nnUNetTrainer_5epochs):

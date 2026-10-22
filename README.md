@@ -22,10 +22,10 @@ Code for the ENSF 620 project *Can One Model Segment Haemorrhagic Transformation
 | 2 | `scripts/02-make-folds.py` | PC | `03 - Splits/` | done |
 | 3 | `scripts/03-export-nnunet.py` | PC | `04 - nnU-Net Inputs/` | done |
 | 4 | `scripts/04-preprocess-nnunet.py` (job `slurm/01-preprocess.sbatch`) | ARC | `~/ensf620/ESCAPE-NA1-HT/nnUNet_preprocessed/` | done |
-| 5 | `scripts/05-train-round.py`: one model, one round. GPU pilot (`slurm/02-pilot.sbatch`) done; the trainings run as one job array (`slurm/03-train.sbatch`): Mixed first, then CT and MRI; then 1 repeat run (`slurm/05-repeat.sbatch`: Mixed, Round 1, from a different random start) | ARC | `~/ensf620/ESCAPE-NA1-HT/nnUNet_results/`, repeat in `repeat/` | 15 trainings done; repeat ready |
+| 5 | `scripts/05-train-round.py`: one model, one round. GPU pilot (`slurm/02-pilot.sbatch`) done; the trainings run as one job array (`slurm/03-train.sbatch`): Mixed first, then CT and MRI; then 1 repeat run (`slurm/05-repeat.sbatch`: Mixed, Round 1, from a different random start); exploratory: Mixed, Round 1 for 1000 epochs (`slurm/06-longer.sbatch`) | ARC | `~/ensf620/ESCAPE-NA1-HT/nnUNet_results/`, repeat in `repeat/`, 1000 epochs in `longer/` | 15 trainings done; repeat and 1000 epochs ready |
 | 6 | `scripts/06-predict-round.py`: each round's test cases, run by the same array task after its training | ARC | `~/ensf620/ESCAPE-NA1-HT/predictions/` | done with each training |
 | 7 | `scripts/07-evaluate.py`: every prediction scored against the radiologist's mask (Dice, volumes), after checks that each round's test patients were never in its training | ARC | `~/ensf620/ESCAPE-NA1-HT/results/` | done |
-| 8 | `scripts/08-statistics.py`: the equivalence test (Table 1 of the proposal), other margins, failures, Bland-Altman, retraining check; `Results Report.md` and the W&B run `evaluation`. Steps 7 and 8 run as one job (`slurm/04-evaluate.sbatch`), after a known-answer test of their code | ARC, then copied to the PC | `results/`, then `05 - Results/` | done; again after the repeat |
+| 8 | `scripts/08-statistics.py`: the equivalence test (Table 1 of the proposal), other margins, failures, Bland-Altman, retraining check, longer training (exploratory); `Results Report.md` and the W&B run `evaluation`. Steps 7 and 8 run as one job (`slurm/04-evaluate.sbatch`), after a known-answer test of their code | ARC, then copied to the PC | `results/`, then `05 - Results/` | done; again after the repeat |
 
 ## Running on the PC (steps 1-3)
 

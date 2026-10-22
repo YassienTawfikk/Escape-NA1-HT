@@ -9,14 +9,15 @@ the voxels both marked (the overlap), and from them:
 Before scoring, every round of every run is checked: its predictions are exactly that round's test patients
 (test_cases.json), none of them was among that round's training or validation cases, they were made with the
 study's trainer, configuration and checkpoint, each lies on its mask's grid and holds only 0 and 1, and every mask
-is the exported one (MD5 in Export Log.csv). A round made with another trainer (a test, say) is left out and
-reported; anything else wrong stops the script.
+is the exported one (MD5 in Export Log.csv). A round of Mixed, CT or MRI made with another trainer (a test, say) is
+left out and reported. An extra run (a folder named <model>-<name>) may use another trainer, such as the
+exploratory 1000-epoch training; step 8 reports it apart. Anything else wrong stops the script.
 
 Usage (after 'source code/config/arc.env' and activating the venv; slurm/04-evaluate.sbatch does both):
     python 07-evaluate.py [--workers 8]
 
-Reads  $ENSF_PREDICTIONS/<run>/round_<k>/: the runs Mixed, CT and MRI, and any repeat run named <model>-<name>
-       (for example Mixed-repeat)
+Reads  $ENSF_PREDICTIONS/<run>/round_<k>/: the runs Mixed, CT and MRI, and any extra run named <model>-<name>
+       (for example Mixed-repeat, Mixed-1000epochs)
 Writes $ENSF_RESULTS/Per-Patient Metrics.csv   one row per prediction (holds Case IDs: never put it in git)
        $ENSF_RESULTS/Evaluated Runs.json       which rounds were scored, left out or still missing (counts only)
 """
@@ -141,7 +142,7 @@ def find_runs(cfg, predictions, inputs, pre):
                 and load_json(pre / dataset / "splits_final.json") != splits:
             sys.exit(f"{dataset}: the rounds used for training (nnUNet_preprocessed) differ from inputs/splits")
         run = {"run": folder.name, "model": model, "dataset": dataset, "main": folder.name == model,
-               "rounds_scored": [], "rounds_missing": [], "rounds_left_out": {}, "predictions": 0}
+               "rounds_scored": [], "rounds_missing": [], "rounds_left_out": {}, "predictions": 0, "trainers": []}
         for k in range(1, n_folds + 1):
             d = folder / f"round_{k}"
             if not (d / "cases.json").is_file():
@@ -152,7 +153,8 @@ def find_runs(cfg, predictions, inputs, pre):
             if info.get("model") != model or info.get("dataset") != dataset or info.get("round") != k:
                 sys.exit(f"{d}: cases.json is for {info.get('model')}, {info.get('dataset')}, Round {info.get('round')}")
             made = {key: info.get(key) for key in study}
-            if made != study:
+            differs = {key for key in study if made[key] != study[key]}
+            if differs and (run["main"] or differs != {"trainer"}):     # extra runs may use another trainer
                 run["rounds_left_out"][str(k)] = "made with " + ", ".join(str(v) for v in made.values())
                 continue
             test = tests.get(k)
@@ -173,12 +175,14 @@ def find_runs(cfg, predictions, inputs, pre):
                 per_case.setdefault(c, []).append((folder.name, model, k, d / f"{c}.nii.gz"))
             run["rounds_scored"].append(k)
             run["predictions"] += len(cases)
+            if made["trainer"] not in run["trainers"]:
+                run["trainers"].append(made["trainer"])
         runs.append(run)
     for model in MODELS:                                  # a model with no predictions yet
         if not any(r["run"] == model for r in runs):
             runs.append({"run": model, "model": model, "dataset": cfg["nnunet"][model.lower()].strip(), "main": True,
                          "rounds_scored": [], "rounds_missing": list(range(1, n_folds + 1)),
-                         "rounds_left_out": {}, "predictions": 0})
+                         "rounds_left_out": {}, "predictions": 0, "trainers": []})
     order = {m: i for i, m in enumerate(MODELS)}
     runs.sort(key=lambda r: (not r["main"], order[r["model"]], r["run"]))
     return runs, ignored, per_case, study, n_folds
@@ -229,11 +233,13 @@ def main():
     (results / "Evaluated Runs.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
 
     print(f"Scored {len(rows)} predictions of {len(jobs)} patients in {time.time() - t:.0f} s")
-    print(f"{'Run':<16}{'Rounds scored':<16}{'Predictions':>12}{'Mean Dice':>11}")
+    print(f"{'Run':<20}{'Rounds scored':<16}{'Predictions':>12}{'Mean Dice':>11}")
     for r in runs:
         d = [float(x["Dice"]) for x in rows if x["Run"] == r["run"]]
         mean = f"{sum(d) / len(d):.3f}" if d else "-"
-        print(f"{r['run']:<16}{rounds_text(r['rounds_scored'], n_folds):<16}{r['predictions']:>12}{mean:>11}")
+        other = [t for t in r["trainers"] if t != study["trainer"]]
+        print(f"{r['run']:<20}{rounds_text(r['rounds_scored'], n_folds):<16}{r['predictions']:>12}{mean:>11}"
+              + (f"   (trained with {', '.join(other)}: exploratory)" if other else ""))
         if r["rounds_missing"]:
             ks = r["rounds_missing"]
             tasks = f" (training tasks {', '.join(str(MODELS.index(r['model']) * n_folds + k) for k in ks)})" if r["main"] else ""

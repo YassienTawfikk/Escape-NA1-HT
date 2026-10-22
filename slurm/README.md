@@ -11,6 +11,7 @@ Job scripts for ARC. Submit them from `~/ensf620/ESCAPE-NA1-HT`; each writes its
 | `unpack.sbatch` | One-time unpack of a dataset's preprocessed files (`scripts/unpack-datasets.py`), so that several trainings of that dataset can start at the same moment without writing the same files. CT and MRI by default; the pilot already unpacked Mixed. Log ends with `UNPACK DONE`. | `cpu2019`, 8 CPUs, 32 GB, 1 h | once, before the first CT and MRI trainings |
 | `04-evaluate.sbatch` | Steps 7 and 8: first a known-answer test of the evaluation code on synthetic data (`tests/run-evaluation-test.sh`), then every prediction in `predictions/` scored against the radiologist's masks (`scripts/07-evaluate.py`), then the statistics (`scripts/08-statistics.py`): `results/Results Report.md`, `Summary.json`, figures, and the W&B run `evaluation`. A comparison whose trainings are not all finished shows as pending. Log ends with `EVALUATION DONE`. | `cpu2019`, 8 CPUs, 16 GB, 1 h | any time (it redoes everything in a few minutes); the final results once all trainings are done |
 | `05-repeat.sbatch` | The retraining check: trains one model for one round a second time, from a different random start (Mixed, Round 1 by default), into `repeat/nnUNet_results/`, then predicts that round's test patients into `predictions/Mixed-repeat/round_1/`. The original trainings are not touched. W&B run `Mixed-round1-repeat`, group `repeat`. Log ends with `REPEAT DONE`. | 1 GPU, 12 CPUs, 64 GB, 6 h | once, then the evaluation again |
+| `06-longer.sbatch` | Exploratory, outside the study's comparison: trains one model for one round from scratch for 1000 epochs, nnU-Net's default length (Mixed, Round 1 by default), into `longer/nnUNet_results/`, then predicts that round's test patients into `predictions/Mixed-1000epochs/round_1/`. The evaluation reports it in its own section. W&B run `Mixed-round1-1000epochs`, group `longer`. Log ends with `LONGER TRAINING DONE`. | 1 GPU, 12 CPUs, 64 GB, 16 h | once, then the evaluation again |
 
 `single` can't be used: ARC refuses jobs with 8 CPUs there.
 
@@ -110,7 +111,17 @@ rep=$(sbatch --parsable code/slurm/05-repeat.sbatch Mixed 1)
 sbatch --dependency=afterok:$rep code/slurm/04-evaluate.sbatch
 ```
 
-## 8. Check
+## 8. Longer training (on ARC, exploratory)
+
+The same model and round trained from scratch for 1000 epochs instead of 250, to see whether longer training helps. It stays outside the equivalence test, which keeps 250 epochs for all three models; the evaluation reports it in section 7, next to the retraining check (section 4), which shows how much a round changes by chance alone. About 4.5 h on an H100, 9.5 h on an L40S:
+
+```bash
+cd ~/ensf620/ESCAPE-NA1-HT
+long=$(sbatch --parsable code/slurm/06-longer.sbatch Mixed 1)
+sbatch --dependency=afterok:$long code/slurm/04-evaluate.sbatch
+```
+
+## 9. Check
 
 ```bash
 tail -n 3 logs/ht-setup-*.out           # ... SETUP OK
@@ -119,6 +130,7 @@ cat "nnUNet_preprocessed/Preprocessing Report.md"
 tail -n 4 logs/ht-train-<array ID>_*.out   # ... TASK DONE for each task
 tail -n 3 logs/ht-evaluate-*.out        # ... EVALUATION DONE
 tail -n 3 logs/ht-repeat-*.out          # ... REPEAT DONE
+tail -n 3 logs/ht-longer-*.out          # ... LONGER TRAINING DONE
 sacct -j <array ID> -X --format=JobID,State,ExitCode,Elapsed,NodeList
 seff <job ID>                           # time and memory really used, to size the next jobs
 ```
