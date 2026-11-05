@@ -22,8 +22,8 @@ Once, on ARC: `mkdir -p ~/ensf620/ESCAPE-NA1-HT/logs && chmod 700 ~/ensf620/ESCA
 Then from WSL Ubuntu on the office PC (on campus or VPN). Keep the `/` at the end of each source; run the code line again after every code change (only changed files are sent):
 
 ```bash
-rsync -rth --partial --info=progress2 --chmod=D700,F600 "/mnt/e/ESCAPE-NA1 HT PROJECT/04 - nnU-Net Inputs/" yassien.tawfik@arc.ucalgary.ca:ensf620/ESCAPE-NA1-HT/inputs/
-rsync -rth --partial --info=progress2 --chmod=D700,F600 "/mnt/e/ESCAPE-NA1 HT CODE/" yassien.tawfik@arc.ucalgary.ca:ensf620/ESCAPE-NA1-HT/code/
+rsync -rth --partial --info=progress2 --chmod=D700,F600 "/mnt/e/ESCAPE-NA1/ESCAPE-NA1 HT PROJECT/04 - nnU-Net Inputs/" yassien.tawfik@arc.ucalgary.ca:ensf620/ESCAPE-NA1-HT/inputs/
+rsync -rth --partial --info=progress2 --chmod=D700,F600 "/mnt/e/ESCAPE-NA1/ESCAPE-NA1 HT CODE/" yassien.tawfik@arc.ucalgary.ca:ensf620/ESCAPE-NA1-HT/code/
 ```
 
 ## 2. Submit (on ARC)
@@ -81,7 +81,7 @@ Without `%4` after the task numbers, as many tasks run at once as ARC gives GPUs
 Once, from WSL Ubuntu on the office PC: copy `Cases.csv` (MRI sequence and bleed type of each patient, for the failure breakdowns) into `tables/` on ARC:
 
 ```bash
-rsync -th --chmod=D700,F600 "/mnt/e/ESCAPE-NA1 HT PROJECT/02 - Tables/Cases.csv" yassien.tawfik@arc.ucalgary.ca:ensf620/ESCAPE-NA1-HT/tables/
+rsync -th --chmod=D700,F600 "/mnt/e/ESCAPE-NA1/ESCAPE-NA1 HT PROJECT/02 - Tables/Cases.csv" yassien.tawfik@arc.ucalgary.ca:ensf620/ESCAPE-NA1-HT/tables/
 ```
 
 Then on ARC:
@@ -98,7 +98,7 @@ To run it as soon as a training array ends: `sbatch --dependency=afterany:<array
 Copy the results back to the PC (from WSL Ubuntu); `Per-Patient Metrics.csv` and `Paired Differences.csv` hold Case IDs, so they stay on ARC and the PC:
 
 ```bash
-rsync -rth --partial --info=progress2 yassien.tawfik@arc.ucalgary.ca:ensf620/ESCAPE-NA1-HT/results/ "/mnt/e/ESCAPE-NA1 HT PROJECT/05 - Results/"
+rsync -rth --partial --info=progress2 yassien.tawfik@arc.ucalgary.ca:ensf620/ESCAPE-NA1-HT/results/ "/mnt/e/ESCAPE-NA1/ESCAPE-NA1 HT PROJECT/05 - Results/"
 ```
 
 ## 7. Retraining check (on ARC)
