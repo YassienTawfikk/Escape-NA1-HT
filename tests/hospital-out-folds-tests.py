@@ -58,7 +58,7 @@ SEED, N_FOLDS, VAL = 620, 5, 0.10          # as config/study.ini
 
 # ---- synthetic cohort --------------------------------------------------------------------------------------------
 OUTSIDE = [("SYNDE1", "Germany", 12), ("SYNDE2", "Germany", 8), ("SYNDE3", "Germany", 3), ("SYNIE1", "Ireland", 3),
-           ("SYNSE1", "Sweden", 2), ("SYNUK1", "United Kingdom", 1), ("SYNKR1", "Republic of Korea", 11),
+           ("SYNSE1", "Sweden", 2), ("SYNUK1", "UK(N Ireland)", 1), ("SYNKR1", "Republic of Korea", 11),
            ("SYNKR2", "Republic of Korea", 8), ("SYNAU1", "Australia", 9), ("SYNAU2", "Australia", 6),
            ("SYNAU3", "Australia", 4)]
 NA_SIZES = [31, 24, 20, 18, 16, 14, 13, 12, 11, 10, 9, 9, 8, 8, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1]

@@ -93,7 +93,7 @@ ALIASES = {
     "Ireland": ["ireland", "republic of ireland", "ie", "irl"],
     "Sweden": ["sweden", "se", "swe"],
     "United Kingdom": ["united kingdom", "uk", "u k", "gb", "gbr", "great britain", "england", "scotland", "wales",
-                       "northern ireland"],
+                       "northern ireland", "uk n ireland"],     # "UK(N Ireland)" in Clinical.csv
     "Korea": ["korea", "south korea", "republic of korea", "korea republic of", "korea south", "kr", "kor"],
     "Australia": ["australia", "au", "aus"],
 }
