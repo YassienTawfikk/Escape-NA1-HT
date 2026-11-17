@@ -17,10 +17,15 @@ _sample_foreground_locations, batchgenerators' multiprocess augmenter), so the t
   7. nnU-Net's multiprocess augmentation workers use the spot-first dataset.
 Usage, with the venv active and after 'bash nnunet/install-spotfirst.sh':
     python tests/spot-first-unit-tests.py
-Ends with "SPOT-FIRST UNIT TESTS PASSED".
+Ends with "SPOT-FIRST UNIT TESTS PASSED". If any step takes more than 10 minutes, Python prints where every thread
+is (faulthandler) and stops with an error, so a stall never uses up a job's time limit.
 """
 import sys
 sys.dont_write_bytecode = True
+import faulthandler
+WATCHDOG_S = 600    # a step that runs longer than this prints where every thread is, then stops the tests
+faulthandler.dump_traceback_later(WATCHDOG_S, exit=True)
+print(f"{__import__('time').strftime('%H:%M:%S')} loading nnU-Net and making the synthetic cases", flush=True)
 import importlib.util
 import json
 import os
@@ -490,13 +495,18 @@ TESTS = [test_find_spots_known_layout, test_find_spots_matches_09_definition, te
 def main():
     failed = 0
     t0 = time.time()
+    print(f"{time.strftime('%H:%M:%S')} setup done; {len(TESTS)} tests", flush=True)
     for test in TESTS:
+        faulthandler.cancel_dump_traceback_later()
+        faulthandler.dump_traceback_later(WATCHDOG_S, exit=True)
+        print(f"{time.strftime('%H:%M:%S')} RUN {test.__name__}", flush=True)
         try:
             print(f"PASS {test.__name__}: {test()}", flush=True)
         except Exception as e:
             failed += 1
             print(f"FAIL {test.__name__}: {type(e).__name__}: {e}", flush=True)
             traceback.print_exc()
+    faulthandler.cancel_dump_traceback_later()
     print()
     if failed:
         print(f"{failed} of {len(TESTS)} SPOT-FIRST UNIT TESTS FAILED (files in {WORK})")

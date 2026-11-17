@@ -30,24 +30,23 @@ set -u
 MODEL="${1:-Mixed}"
 case "$MODEL" in Mixed|CT|MRI) ;; *) echo "The model must be Mixed, CT or MRI (got '$MODEL')"; exit 1 ;; esac
 CPUS="${SLURM_CPUS_PER_TASK:-8}"
-if [ -n "${SLURM_JOB_ID:-}" ] && [ -d "/scratch/$SLURM_JOB_ID" ]; then
-    SCRATCH="/scratch/$SLURM_JOB_ID"                 # ARC deletes this job folder later on its own
-else
-    SCRATCH="$ENSF_ROOT/tmp/spotfirst-checks-$(date +%Y%m%d-%H%M%S)"
-fi
+# Not /scratch: on 8 Nov 2026 writing a file there never finished on ARC nodes (the unit tests stalled in a file
+# close). The synthetic test files go to the project's own tmp folder instead; delete it afterwards.
+SCRATCH="$ENSF_ROOT/tmp/spotfirst-checks-${SLURM_JOB_ID:-$(date +%Y%m%d-%H%M%S)}"
 mkdir -p "$SCRATCH"
 export TMPDIR="$SCRATCH"                             # the unit tests' synthetic files go here
+echo "Synthetic test files: $SCRATCH"
 
 echo "== 1. Install the spot-first trainers"
 bash "$ENSF_CODE/nnunet/install-spotfirst.sh"
 
 echo
-echo "== 2. Unit tests (synthetic segmentations)"
-python "$ENSF_CODE/tests/spot-first-unit-tests.py"
+echo "== 2. Unit tests (synthetic segmentations; any step over 10 minutes stops them)"
+python -u "$ENSF_CODE/tests/spot-first-unit-tests.py"
 
 echo
-echo "== 3. Smoke test (synthetic data, 1 epoch on CPU)"
-bash "$ENSF_CODE/tests/run-spotfirst-smoke-test.sh" "$SCRATCH/smoke"
+echo "== 3. Smoke test (synthetic data, 1 epoch on CPU; stopped after 90 minutes)"
+timeout 90m bash "$ENSF_CODE/tests/run-spotfirst-smoke-test.sh" "$SCRATCH/smoke"
 
 echo
 echo "== 4. Step 17 on the real data: default plans, same data as the study, spot index"
