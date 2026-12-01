@@ -12,6 +12,8 @@
 # Figures are made from patient scans or results: they stay in ESCAPE-NA1 HT PROJECT
 *.png
 *.pdf
+# ...except the summary figures shown in the README (no scans, no per-patient points)
+!docs/figures/*.png
 
 # Python
 __pycache__/
