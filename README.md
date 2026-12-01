@@ -344,7 +344,6 @@ On ARC the setup job runs the pipeline test (`preprocessing/slurm/00-setup-env.s
         <img src="https://github.com/YassienTawfikk.png?size=200" width="120" alt="Yassien Tawfik"><br>
         <b>Yassien Tawfik</b>
       </a><br>
-      <sub>MSc student, Biomedical Engineering<br>University of Calgary</sub>
     </td>
   </tr>
 </table>
