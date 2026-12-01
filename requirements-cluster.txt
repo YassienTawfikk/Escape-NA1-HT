@@ -1,5 +1,5 @@
 # Exact package versions for the cluster (ARC: Python 3.12, Linux), tested together on the synthetic data.
-# Installed by slurm/00-setup-env.sbatch. Made with: pip install torch==2.5.1 nnunetv2==2.5.1 wandb==0.31.0, then pip freeze.
+# Installed by preprocessing/slurm/00-setup-env.sbatch. Made with: pip install torch==2.5.1 nnunetv2==2.5.1 wandb==0.31.0, then pip freeze.
 # torch 2.5.1 from PyPI is the CUDA 12.4 build; it runs on ARC's GPUs (driver 560, CUDA 12.6).
 # nnU-Net 2.5.1 needs a PyTorch older than 2.6 to load its checkpoints, hence this pair. wandb sends the training charts to W&B.
 acvl_utils==0.2.6

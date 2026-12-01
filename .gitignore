@@ -8,7 +8,10 @@
 *.b2nd
 *.pth
 *.csv
-# (synthetic test tables can be added with: git add -f tests/...)
+# (synthetic test tables can be added with: git add -f src/tests/...)
+# Figures are made from patient scans or results: they stay in ESCAPE-NA1 HT PROJECT
+*.png
+*.pdf
 
 # Python
 __pycache__/

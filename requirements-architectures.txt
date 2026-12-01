@@ -1,5 +1,5 @@
 # Extra packages for the other architectures (Step 4, exploratory), on top of requirements-cluster.txt.
-# Installed by nnunet/install-architectures.sh with --no-deps, so nothing in requirements-cluster.txt changes.
+# Installed by src/nnunet/install-architectures.sh with --no-deps, so nothing in requirements-cluster.txt changes.
 #
 # monai: the Attention U-Net (monai.networks.nets.AttentionUnet). 1.5.2 is the newest release that accepts the
 # cluster's PyTorch 2.5.1: it needs torch>=2.4.1 and numpy>=1.24,<3.0 (1.6.0 and later need torch>=2.8.0).
@@ -8,7 +8,7 @@ monai==1.5.2
 #
 # MedNeXt: not a pip package here. The pin is the authors' repository at one commit,
 #     https://github.com/MIC-DKFZ/MedNeXt  commit 0b78ed869fbd1cc2fd38754d2f8519f1b72d43ba
-# whose three network files are copied unchanged into nnunet/mednext/ (SHA-256 values in its README.md and in
-# nnunet/nnUNetTrainer_MedNeXt.py, which refuses any other file). Installing the repository with pip (package
+# whose three network files are copied unchanged into src/nnunet/third_party/mednext/ (SHA-256 values in its README.md and in
+# src/nnunet/nnUNetTrainer_MedNeXt.py, which refuses any other file). Installing the repository with pip (package
 # "mednextv1", a fork of nnU-Net v1) would make "pip check" fail: it requires medpy, which is not in
-# requirements-cluster.txt, and slurm/00-setup-env.sbatch runs "pip check".
+# requirements-cluster.txt, and preprocessing/slurm/00-setup-env.sbatch runs "pip check".
